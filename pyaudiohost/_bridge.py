@@ -189,6 +189,9 @@ def launch_bridge(executable, timeout):
 
 
 def _main(port=None, key=None):
+    from ._worker import _prepare_bridge_environment
+
+    _prepare_bridge_environment()
     if key is None:
         key = sys.stdin.buffer.read(_KEY_SIZE)
     if len(key) != _KEY_SIZE:

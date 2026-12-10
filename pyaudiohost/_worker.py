@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import multiprocessing as mp
+import os
 import queue
 import sys
 import threading
@@ -19,6 +20,11 @@ if sys.platform == "win32":
     _ole32.CoInitializeEx.argtypes = (ctypes.c_void_p, ctypes.c_ulong)
     _ole32.CoUninitialize.argtypes = ()
     _ole32.CoUninitialize.restype = None
+
+
+def _prepare_bridge_environment():
+    # WAYLAND_SOCKET names an already-connected FD that belongs to the parent process.
+    os.environ.pop("WAYLAND_SOCKET", None)
 
 
 def _platform_init(audio=False):
@@ -75,6 +81,7 @@ def _scan(format, path):
 
 
 def _entry(connection, format, path, plugin_id, inspection):
+    _prepare_bridge_environment()
     _run_worker(connection, format, path, plugin_id, inspection)
     if sys.platform == "win32":
         import win32api

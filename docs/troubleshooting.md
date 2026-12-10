@@ -102,9 +102,14 @@ and retry. Do not change an offline instance's configuration during a render.
 ## Editor cannot open
 
 VST2/VST3 effects may lack a custom editor. macOS supports Cocoa/NSView paths, not
-legacy Carbon editors. Linux editor containers use X11/XWayland and require a valid
-`DISPLAY`; pure Wayland attachment is not implemented. Windows uses pywin32 and
+legacy Carbon editors. On Linux, check that the Wayland socket is accessible
+and `libpyaudiohost-wayland.so.1` is on the dynamic loader path for native VST3
+editors. X11-only VST3 and VST2 editors need X11 or XWayland with a valid `DISPLAY`. Windows uses pywin32 and
 macOS uses PyObjC. Plugin editor containers do not require Tkinter.
+
+On Weston 14.0.2 with the headless backend and kiosk shell, repeatedly opening
+and closing windows can terminate the compositor. This also reproduces with
+Weston's `weston-simple-shm` client. Use the desktop shell for headless editor tests.
 
 Tkinter import errors from `examples/player.py` concern the standalone application.
 Install Tk support for that Python distribution, or use another application UI.

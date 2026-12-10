@@ -8,7 +8,9 @@ or resampler. The standalone `examples/` directory provides those application
 responsibilities using separate script dependencies.
 
 Plugin ABIs use `ctypes`; native window management uses existing platform libraries:
-pywin32 on Windows, PyObjC on macOS, and python-xlib on Linux. Rubicon ObjC supplies
+pywin32 on Windows, PyObjC on macOS, and python-xlib for X11. On Linux the optional
+Wayland component creates xdg-shell windows and forwards VST3 client connections
+to the session compositor on a dedicated event thread. Rubicon ObjC supplies
 Objective-C completion blocks for AU operations. All host implementation code
 is Python; third-party plugin binaries are loaded at runtime.
 

@@ -35,6 +35,8 @@ IDS = {
         "connection": "70a4156f-6e6e-4026-9891-48bfaa60d8d1",
         "factory2": "0007b650-f24b-4c0b-a464-edb9f00b2abb",
         "factory3": "4555a2ab-c123-4e57-9b12-291036878931",
+        "wayland_host": "5e9582ee-8659-4652-b213-678e7f1a705e",
+        "wayland_frame": "809faec6-231c-4ffa-98ed-046c6e9e2003",
         "frame": "367faf01-afa9-4693-8d4d-a2a0ed0882a3",
         "stream": "c3bf6ea2-3099-4752-9b6b-f9901ee33e9b",
         "changes": "a4779663-0bb6-4a56-b443-84a8466feb9d",
@@ -119,6 +121,16 @@ class Interface:
         if previous == 1 and self.on_zero:
             self.on_zero()
         return self.refs
+
+
+class InterfaceView(Interface):
+    """Expose an interface with the controlling object's identity and reference count."""
+
+    def _addref(self):
+        return self.owner.identity._addref()
+
+    def _release(self):
+        return self.owner.identity._release()
 
 
 class MemoryStream(Interface):
@@ -335,16 +347,18 @@ class RunLoop(Interface):
         self.events = {}
         self.timers = {}
         self._lock = threading.RLock()
-        super().__init__(
-            "runloop",
-            [
-                (I, (P, I), self.register_event),
-                (I, (P,), self.unregister_event),
-                (I, (P, C.c_uint64), self.register_timer),
-                (I, (P,), self.unregister_timer),
-            ],
-            owner,
-        )
+        super().__init__("runloop", self._methods(), owner)
+
+    def _methods(self):
+        return [
+            (I, (P, I), self.register_event),
+            (I, (P,), self.unregister_event),
+            (I, (P, C.c_uint64), self.register_timer),
+            (I, (P,), self.unregister_timer),
+        ]
+
+    def expose_to(self, owner):
+        InterfaceView("runloop", self._methods(), owner)
 
     def register_event(self, handler, fd):
         if not handler or fd < 0:

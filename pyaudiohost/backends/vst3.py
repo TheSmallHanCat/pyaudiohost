@@ -14,6 +14,7 @@ import numpy as np
 
 from .._channels import adapt_channels, bus_config, requested_buses
 from ..errors import AudioHostError
+from . import _wayland
 from ._com import (
     IDS,
     NOT_IMPLEMENTED,
@@ -276,7 +277,7 @@ _module_lock = threading.RLock()
 _loaded_modules = {}
 
 
-class _HostContext(Interface):
+class _HostContext(_wayland.HostApplication):
     def __init__(self, owner=None):
         self.messages = []
         self._message_lock = threading.Lock()
@@ -294,6 +295,11 @@ class _HostContext(Interface):
     def _create_message(self, cid, requested, output):
         output[0] = None
         key = C.string_at(requested, 16)
+        if (
+            key in (IDS["wayland_host"], IDS["unknown"])
+            and C.string_at(cid, 16) == IDS["wayland_host"]
+        ):
+            return _wayland.query_host(requested, output)
         if key not in (IDS["message"], IDS["attributes"]):
             return -1
         message = Message()
@@ -850,6 +856,28 @@ class VST3Backend:
                 output_buses=self._output_config,
             )
 
+    def _editor_window(self, view, width, height):
+        title = self.description["name"]
+
+        def supports(platform):
+            return call(view, 3, I, (C.c_char_p,), (platform,)) == 0
+
+        if sys.platform.startswith("linux") and _wayland.session_available():
+            if supports(_wayland.NativeWindow.platform_type):
+                try:
+                    return _wayland.NativeWindow(title, width, height)
+                except AudioHostError:
+                    if not os.environ.get("DISPLAY") or not supports(NativeWindow.platform_type):
+                        raise
+                    return NativeWindow(title, width, height)
+            if not os.environ.get("DISPLAY"):
+                raise AudioHostError(
+                    "This VST3 editor does not support Wayland; enable XWayland and set DISPLAY"
+                )
+        if not supports(NativeWindow.platform_type):
+            raise AudioHostError("This VST3 editor does not support the host window platform")
+        return NativeWindow(title, width, height)
+
     def open_editor(self):
         if self.window:
             return True
@@ -867,12 +895,15 @@ class VST3Backend:
             # Some editors report their size only after attaching to a native parent.
             if result != 0 or not (0 < width < 16384 and 0 < height < 16384):
                 width, height = 800, 600
-            check(
-                call(view, 3, I, (C.c_char_p,), (NativeWindow.platform_type,)),
-                "VST3 editor platform",
+            self.window = self._editor_window(view, width, height)
+            wayland = isinstance(self.window, _wayland.NativeWindow)
+            self.frame = Interface(
+                "frame", [(I, (P, C.POINTER(Rect)), self._resize_view)], None if wayland else self
             )
-            self.window = NativeWindow(self.description["name"], width, height)
-            self.frame = Interface("frame", [(I, (P, C.POINTER(Rect)), self._resize_view)], self)
+            if wayland:
+                self.runloop.expose_to(self.frame)
+                _wayland.expose_host(self.frame)
+                self.window.add_frame_interface(self.frame)
             check(call(view, 12, I, (P,), (self.frame.pointer,)), "VST3 setFrame")
             check(
                 call(view, 4, I, (P, C.c_char_p), (self.window.parent, self.window.platform_type)),

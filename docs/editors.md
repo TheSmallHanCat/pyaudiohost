@@ -17,7 +17,8 @@ to use a particular GUI toolkit or to supply a parent window handle.
 | --- | --- | --- |
 | Windows | Win32 window created through pywin32 | HWND |
 | macOS | Cocoa NSWindow and NSView through PyObjC | NSView / Audio Unit view controller |
-| Linux | X11 window created through python-xlib | X11EmbedWindowID |
+| Linux, Wayland | Native xdg-shell window and a nested Wayland connection | WaylandSurfaceID (VST3) |
+| Linux, X11 or XWayland | X11 window created through python-xlib | X11EmbedWindowID (VST3) or X11 window ID (VST2) |
 
 Plugin editors and their containers do not use Tkinter. The standalone player uses
 Tkinter for its own controls, which is independent of how plugin views are hosted.
@@ -62,6 +63,20 @@ view. Support for particular editor dimensions, user resizing, DPI changes, and
 multi-monitor behavior also depends on the plugin. These details still require
 platform-specific compatibility testing.
 
-On Linux, use X11 or XWayland; a pure native Wayland editor attachment is not
-implemented. On macOS, legacy VST2 Carbon editors are not supported. In a headless
-session, omit `open_editor()` and ensure the plugin itself can run without a GUI.
+In a Wayland session, `open_editor()` prefers native Wayland for VST3 editors that
+advertise `WaylandSurfaceID`. Each plug-in gets a connection to the host's nested
+Wayland server. Parent surfaces for the editor, menus and dialogs belong to that
+connection. A separate thread services the compositor while the editor opens.
+The host requests server-side decorations where available. On a desktop that
+draws no title bar, use the window manager’s close shortcut or `close_editor()`.
+
+Native Wayland editors connect to the compositor named by `WAYLAND_DISPLAY`
+(`wayland-0` when unset). An application's `WAYLAND_SOCKET` is not used.
+A VST3 editor that supports X11 can also use `DISPLAY`. Audio processing
+works without either display.
+
+VST2 and X11-only VST3 editors require XWayland and a valid `DISPLAY` in a
+Wayland session. When the native component is missing or cannot create the
+window, a dual-platform VST3 editor can also use XWayland. See
+[installation](installation.md#optional-wayland-editor-component) for the native
+component. Headless processing can omit `open_editor()`.
