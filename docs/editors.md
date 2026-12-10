@@ -78,5 +78,5 @@ works without either display.
 VST2 and X11-only VST3 editors require XWayland and a valid `DISPLAY` in a
 Wayland session. When the native component is missing or cannot create the
 window, a dual-platform VST3 editor can also use XWayland. See
-[installation](installation.md#optional-wayland-editor-component) for the native
+[installation](installation.md#wayland-editor-component) for the native
 component. Headless processing can omit `open_editor()`.

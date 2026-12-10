@@ -103,8 +103,8 @@ and retry. Do not change an offline instance's configuration during a render.
 
 VST2/VST3 effects may lack a custom editor. macOS supports Cocoa/NSView paths, not
 legacy Carbon editors. On Linux, check that the Wayland socket is accessible
-and `libpyaudiohost-wayland.so.1` is on the dynamic loader path for native VST3
-editors. X11-only VST3 and VST2 editors need X11 or XWayland with a valid `DISPLAY`. Windows uses pywin32 and
+and the package was installed from a Linux wheel, which includes the native VST3
+editor component. X11-only VST3 and VST2 editors need X11 or XWayland with a valid `DISPLAY`. Windows uses pywin32 and
 macOS uses PyObjC. Plugin editor containers do not require Tkinter.
 
 On Weston 14.0.2 with the headless backend and kiosk shell, repeatedly opening

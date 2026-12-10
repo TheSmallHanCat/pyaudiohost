@@ -14,7 +14,9 @@ from pyaudiohost.backends import _wayland
 def main(mode):
     installed = Path(sysconfig.get_path("purelib")).resolve()
     if installed not in _wayland._LIBRARY_PATH.resolve().parents:
-        raise SystemExit(f"Component is not loaded from the installed wheel: {_wayland._LIBRARY_PATH}")
+        raise SystemExit(
+            f"Component is not loaded from the installed wheel: {_wayland._LIBRARY_PATH}"
+        )
     lib = _wayland.library()
     if mode == "load":
         return

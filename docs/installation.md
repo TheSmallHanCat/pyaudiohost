@@ -60,7 +60,7 @@ paths at startup. An external 32-bit bridge uses its own installed package and d
 ## Native platform requirements
 
 On Windows, the editor container uses Win32 through pywin32. On macOS, it uses
-Cocoa through PyObjC. Linux VST3 editors can use native Wayland with the optional
+Cocoa through PyObjC. Linux VST3 editors can use native Wayland through the
 component below. X11 editors use python-xlib and require a valid `DISPLAY`.
 Tkinter is used only by the standalone player, not by plugin editor containers.
 A Linux Python installation may need a separate Tk package to run that player.
@@ -71,27 +71,28 @@ may still have platform, graphics, licensing, or session requirements.
 Install compatible plugin binaries yourself. The Python package does not bundle
 plugins, plugin licenses, or vendor SDKs. Windows x64 applications can use a 32-bit Python bridge for x86 plugins. Configure the bridge as described in the [loading modes guide](../README.md#plugin-loading-modes). See [platform support](platform-support.md) for format limitations.
 
-## Optional Wayland editor component
+## Wayland editor component
 
-Build the Linux shared library once from the repository or the source distribution.
-The Python wheel can be installed independently. For Ubuntu 24.04, install the
-build prerequisites and run these commands from the source root:
+Linux wheels for x86_64 and aarch64 (`manylinux_2_28`) include the native Wayland
+editor component. It uses the system `libwayland-client`, `libwayland-server` and
+`libwayland-cursor` libraries, version 1.20 or later, which Wayland desktops
+already provide. In a Wayland session, a Wayland-capable VST3 editor then uses the
+regular `open_editor()` call in all three hosting modes.
+
+Installations from the source distribution, and Linux architectures without a
+prebuilt wheel, use X11 or XWayland editors. To build the component for such an
+installation, install the build prerequisites and run these commands from the
+source root before installing the package. On Ubuntu 24.04:
 
 ```sh
 sudo apt install build-essential cmake git pkg-config libwayland-dev libwayland-bin wayland-protocols
 cmake -S native/wayland -B build/wayland -DCMAKE_BUILD_TYPE=Release
 cmake --build build/wayland --parallel
-sudo cmake --install build/wayland
-sudo ldconfig
+cp build/wayland/libpyaudiohost-wayland.so pyaudiohost/backends/
+pip install .
 ```
 
-CMake fetches a pinned revision of Wayland Server Delegate. A user-local install
-can set `-DCMAKE_INSTALL_PREFIX="$HOME/.local" -DCMAKE_INSTALL_LIBDIR=lib`
-during configuration, omit sudo for installation, and add `$HOME/.local/lib`
-to `LD_LIBRARY_PATH` before starting Python. The dynamic loader must be able to
-find `libpyaudiohost-wayland.so.1` in the process hosting the editor. A Wayland
-session and a Wayland-capable VST3 editor can then use the regular
-`open_editor()` call in all three hosting modes.
+CMake fetches a pinned revision of Wayland Server Delegate.
 
 ## Plugin bundle paths
 

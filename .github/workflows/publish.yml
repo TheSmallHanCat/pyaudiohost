@@ -62,13 +62,13 @@ jobs:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
           uv build --no-sources
-          python .github/scripts/release.py verify "$RELEASE_VERSION" --dist dist
+          python .github/scripts/release.py verify "$RELEASE_VERSION"
           uvx --from 'twine>=6.1,<7' twine check --strict dist/*
           git diff --binary -- pyproject.toml pyaudiohost/__init__.py uv.lock > release.patch
       - name: Save distributions
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: python-package-distributions
+          name: python-package-distributions-universal
           path: dist/*
           if-no-files-found: error
           overwrite: true
@@ -82,9 +82,52 @@ jobs:
           overwrite: true
           retention-days: 30
 
+  linux-wheels:
+    name: Build Linux wheel (${{ matrix.arch }})
+    needs: build
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download version changes
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-version
+          path: .release
+      - name: Apply version changes
+        run: if [ -s .release/release.patch ]; then git apply .release/release.patch; fi
+      - name: Build wheel in manylinux_2_28
+        run: >-
+          docker run --rm -v "$PWD:/src" -w /src quay.io/pypa/manylinux_2_28_${{ matrix.arch }}
+          sh .github/scripts/build-linux-wheel.sh dist
+      - name: Load the component with libwayland 1.20 on Ubuntu 22.04
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /tmp ubuntu:22.04 sh -ec '
+            apt-get update -qq
+            apt-get install -y -qq python3-pip libwayland-client0 libwayland-server0 libwayland-cursor0 > /dev/null
+            pip3 install -q /src/dist/*.whl
+            python3 /src/.github/scripts/wayland_wheel_smoke.py load'
+      - name: Save wheel
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-package-distributions-linux-${{ matrix.arch }}
+          path: dist/*.whl
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+
   publish-pypi:
     name: Tag, publish and create release
-    needs: build
+    needs: [build, linux-wheels]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
@@ -111,13 +154,16 @@ jobs:
       - name: Download distributions
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: python-package-distributions
+          pattern: python-package-distributions-*
+          merge-multiple: true
           path: dist
       - name: Download version changes
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-version
           path: .release
+      - name: Check distributions
+        run: uvx --from 'twine>=6.1,<7' twine check --strict dist/*
       - name: Commit version and push tag
         run: python .github/scripts/release.py tag "$RELEASE_VERSION" --dist dist
       - name: Publish wheel and source distribution to PyPI
@@ -136,7 +182,7 @@ jobs:
               gh release edit "$RELEASE_TAG" --draft=false
             else
               gh release download "$RELEASE_TAG" --pattern '*.whl' --dir .release/published
-              cmp dist/*.whl .release/published/*.whl
+              for wheel in dist/*.whl; do cmp "$wheel" ".release/published/${wheel##*/}"; done
             fi
           else
             gh release create "$RELEASE_TAG" dist/*.whl --verify-tag --title "$RELEASE_TAG" --generate-notes

@@ -30,7 +30,19 @@ def write_project(root, version):
     )
 
 
-def distributions(root, version, *, wheel_version=None, runtime_version=None, sdist_version=None):
+COMPONENT = "pyaudiohost/backends/libpyaudiohost-wayland.so"
+
+
+def distributions(
+    root,
+    version,
+    *,
+    wheel_version=None,
+    runtime_version=None,
+    sdist_version=None,
+    universal_component=False,
+    linux_component=True,
+):
     dist = root / "dist"
     dist.mkdir(exist_ok=True)
     (dist / ".gitignore").write_text("*\n", encoding="utf-8")
@@ -38,13 +50,18 @@ def distributions(root, version, *, wheel_version=None, runtime_version=None, sd
     def metadata(value):
         return f"Metadata-Version: 2.4\nName: pyaudiohost\nVersion: {value}\n\n".encode()
 
-    with ZipFile(dist / f"pyaudiohost-{version}-py3-none-any.whl", "w") as archive:
-        archive.writestr(
-            f"pyaudiohost-{version}.dist-info/METADATA", metadata(wheel_version or version)
-        )
-        archive.writestr(
-            "pyaudiohost/__init__.py", f'__version__ = "{runtime_version or version}"\n'
-        )
+    wheels = {"any": universal_component}
+    wheels.update({f"manylinux_2_28_{arch}": linux_component for arch in ("x86_64", "aarch64")})
+    for platform, component in wheels.items():
+        with ZipFile(dist / f"pyaudiohost-{version}-py3-none-{platform}.whl", "w") as archive:
+            archive.writestr(
+                f"pyaudiohost-{version}.dist-info/METADATA", metadata(wheel_version or version)
+            )
+            archive.writestr(
+                "pyaudiohost/__init__.py", f'__version__ = "{runtime_version or version}"\n'
+            )
+            if component:
+                archive.writestr(COMPONENT, b"\x7fELF")
     with tarfile.open(dist / f"pyaudiohost-{version}.tar.gz", "w:gz") as archive:
         data = metadata(sdist_version or version)
         info = tarfile.TarInfo(f"pyaudiohost-{version}/PKG-INFO")
@@ -107,8 +124,17 @@ def test_distribution_versions_must_agree(release, tmp_path, monkeypatch, option
     else:
         release.verify("0.1.0", dist)
         (dist / "stale.whl").write_bytes(b"stale")
-        with pytest.raises(ValueError, match="exactly one"):
+        with pytest.raises(ValueError, match="one Linux wheel per architecture"):
             release.verify("0.1.0", dist)
+
+
+@pytest.mark.parametrize("options", [{"universal_component": True}, {"linux_component": False}])
+def test_only_linux_wheels_carry_the_wayland_component(release, tmp_path, monkeypatch, options):
+    monkeypatch.chdir(tmp_path)
+    write_project(tmp_path, "0.1.0")
+    dist = distributions(tmp_path, "0.1.0", **options)
+    with pytest.raises(ValueError, match="Wayland component"):
+        release.verify("0.1.0", dist)
 
 
 @pytest.fixture

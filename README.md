@@ -8,7 +8,7 @@ editors. Plugin interfaces use `ctypes`; plugins run in the application or in br
 - VST2/VST3 and macOS AU instruments with MIDI note-on/off input.
 - Multichannel audio and independent plugin buses, with layout negotiation.
 - Native editors for live adjustment, normalized parameters, and state snapshots.
-  Linux supports X11/XWayland and an [optional Wayland component for VST3](docs/installation.md#optional-wayland-editor-component).
+  Linux supports X11/XWayland and a [native Wayland component for VST3](docs/installation.md#wayland-editor-component).
 - Streaming processing and offline rendering with latency compensation,
   progress callbacks, and cancellation.
 - AAX module probing is reserved; AAX audio processing and editors are unavailable.

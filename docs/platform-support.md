@@ -103,7 +103,7 @@ device streams. Plugins and
 Python must have matching architecture; there is no 32/64-bit or cross-CPU bridge.
 
 VST2 Carbon editors are unsupported. On Linux, VST3 editors with Wayland support
-can use the optional native component. X11-only editors need X11 or XWayland.
+can use the native component included in Linux wheels. X11-only editors need X11 or XWayland.
 Audio Unit tempo/transport callbacks are not
 forwarded by the current AU backend. AAX processing/editor hosting remains reserved.
 

@@ -19,6 +19,8 @@ except ModuleNotFoundError:  # Python 3.10 in the test matrix.
 
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", re.ASCII)
 RUNTIME_VERSION = re.compile(r'^__version__ = "([^"]+)"$', re.MULTILINE)
+LINUX_ARCHITECTURES = ("x86_64", "aarch64")
+WAYLAND_COMPONENT = "pyaudiohost/backends/libpyaudiohost-wayland.so"
 
 
 def version_tuple(value):
@@ -54,16 +56,28 @@ def verify(version, dist=None):
     if dist is None:
         return
     directory = Path(dist)
-    wheel = directory / f"pyaudiohost-{version}-py3-none-any.whl"
+    # Only Linux wheels carry the native Wayland component.
+    wheels = {directory / f"pyaudiohost-{version}-py3-none-any.whl": False}
+    for architecture in LINUX_ARCHITECTURES:
+        name = f"pyaudiohost-{version}-py3-none-manylinux_2_28_{architecture}.whl"
+        wheels[directory / name] = True
     sdist = directory / f"pyaudiohost-{version}.tar.gz"
-    if {path for path in directory.iterdir() if path.name != ".gitignore"} != {wheel, sdist}:
-        raise ValueError("Expected exactly one universal wheel and one source distribution")
-    with ZipFile(wheel) as archive:
-        metadata = archive.read(f"pyaudiohost-{version}.dist-info/METADATA")
-        packaged_version = runtime_version(archive.read("pyaudiohost/__init__.py").decode())
-        if packaged_version != version:
-            raise ValueError("The wheel's runtime version differs from its metadata")
-        verify_metadata(metadata, version)
+    if {path for path in directory.iterdir() if path.name != ".gitignore"} != {*wheels, sdist}:
+        raise ValueError(
+            "Expected the universal wheel, one Linux wheel per architecture "
+            "and one source distribution"
+        )
+    for wheel, native in wheels.items():
+        with ZipFile(wheel) as archive:
+            metadata = archive.read(f"pyaudiohost-{version}.dist-info/METADATA")
+            packaged_version = runtime_version(archive.read("pyaudiohost/__init__.py").decode())
+            if packaged_version != version:
+                raise ValueError(
+                    f"{wheel.name} has a runtime version that differs from its metadata"
+                )
+            if (WAYLAND_COMPONENT in archive.namelist()) != native:
+                raise ValueError(f"{wheel.name} has an unexpected Wayland component layout")
+            verify_metadata(metadata, version)
     with (
         tarfile.open(sdist) as archive,
         archive.extractfile(f"pyaudiohost-{version}/PKG-INFO") as stream,

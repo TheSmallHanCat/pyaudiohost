@@ -33,14 +33,16 @@ meson setup "$work/protocols-build" "$work/wayland-protocols-1.34" --prefix=/usr
 ninja -C "$work/protocols-build" install
 export PKG_CONFIG_PATH=/usr/local/lib64/pkgconfig:/usr/local/lib/pkgconfig:/usr/local/share/pkgconfig
 
-cmake -S native/wayland -B "$work/component" -DCMAKE_BUILD_TYPE=Release
+# The delegate otherwise looks for protocol definitions only under /usr/share.
+cmake -S native/wayland -B "$work/component" -DCMAKE_BUILD_TYPE=Release \
+    -DWAYLAND_PROTOCOLS_BASEDIR=/usr/local/share/wayland-protocols
 cmake --build "$work/component" --parallel
 cp "$work/component/libpyaudiohost-wayland.so" pyaudiohost/backends/
 
 python -m build --wheel --outdir "$work/wheel" -C--build-option=--plat-name="linux_$arch"
 # libwayland belongs to the desktop session. The component must use the system copy.
-auditwheel repair --plat "manylinux_2_28_$arch" --only-plat --exclude 'libwayland-client.so.0' \
-    --exclude 'libwayland-server.so.0' --wheel-dir "$output" "$work"/wheel/*.whl
+auditwheel repair --plat "manylinux_2_28_$arch" --only-plat --exclude 'libwayland-*.so.0' \
+    --wheel-dir "$output" "$work"/wheel/*.whl
 
 wheel=$(ls "$output"/pyaudiohost-*-py3-none-manylinux_2_28_"$arch".whl)
 python -m zipfile -l "$wheel" | grep -q 'pyaudiohost/backends/libpyaudiohost-wayland.so'

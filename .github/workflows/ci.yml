@@ -66,7 +66,7 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/src:ro" -w /tmp ubuntu:22.04 sh -ec '
             apt-get update -qq
-            apt-get install -y -qq python3-pip libwayland-client0 libwayland-server0 > /dev/null
+            apt-get install -y -qq python3-pip libwayland-client0 libwayland-server0 libwayland-cursor0 > /dev/null
             pip3 install -q /src/dist/*.whl
             python3 /src/.github/scripts/wayland_wheel_smoke.py load'
       - name: Open an editor window on Weston
