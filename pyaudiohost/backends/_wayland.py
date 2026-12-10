@@ -4,12 +4,15 @@ import ctypes as C
 import os
 import sys
 import threading
+from pathlib import Path
 
 from ..errors import AudioHostError
 from ._com import IDS, Interface, InterfaceView
 from ._common import I, P
 from ._window import Rect
 
+# Linux wheels include the component; other installations use X11 editors.
+_LIBRARY_PATH = Path(__file__).with_name("libpyaudiohost-wayland.so")
 _library_lock = threading.Lock()
 _library = None
 
@@ -25,10 +28,9 @@ def library():
     global _library
     with _library_lock:
         if _library is None:
-            name = "libpyaudiohost-wayland.so.1"
             out = C.POINTER(I)
             try:
-                lib = C.CDLL(name, use_errno=True)
+                lib = C.CDLL(str(_LIBRARY_PATH), use_errno=True)
                 for symbol, args, result in (
                     ("create", [C.c_char_p, I, I], P),
                     ("poll", [P, out, out], I),

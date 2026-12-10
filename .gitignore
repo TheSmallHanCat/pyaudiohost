@@ -10,3 +10,4 @@ examples/output/
 .test-artifacts/
 .local-notes/
 audio-host-rs/
+pyaudiohost/backends/libpyaudiohost-wayland.so

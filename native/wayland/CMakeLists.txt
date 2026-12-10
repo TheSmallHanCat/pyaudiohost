@@ -6,7 +6,6 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 include(FetchContent)
-include(GNUInstallDirs)
 find_package(Threads REQUIRED)
 find_package(Git REQUIRED)
 find_package(PkgConfig REQUIRED)
@@ -38,13 +37,6 @@ target_include_directories(pyaudiohost-wayland PRIVATE sdk)
 target_link_libraries(pyaudiohost-wayland PRIVATE wayland-server-delegate Threads::Threads)
 target_link_options(pyaudiohost-wayland PRIVATE
     "LINKER:--no-undefined" "LINKER:--version-script=${CMAKE_CURRENT_SOURCE_DIR}/exports.map")
-set_target_properties(pyaudiohost-wayland PROPERTIES SOVERSION 1)
-install(TARGETS pyaudiohost-wayland LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}")
-install(FILES sdk/LICENSE.txt DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/pyaudiohost-wayland"
-        RENAME Steinberg-MIT.txt)
-install(FILES "${wayland_delegate_SOURCE_DIR}/license.txt"
-        DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/pyaudiohost-wayland"
-        RENAME Wayland-Server-Delegate.txt)
 
 option(PYAUDIOHOST_WAYLAND_TESTS "Build compositor interoperability test" OFF)
 if(PYAUDIOHOST_WAYLAND_TESTS)

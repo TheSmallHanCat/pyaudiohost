@@ -19,7 +19,12 @@ keywords = [
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
-license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+license-files = [
+  "LICENSE",
+  "THIRD_PARTY_NOTICES.md",
+  "native/wayland/sdk/LICENSE.txt",
+  "native/wayland/LICENSE-wayland-server-delegate.txt",
+]
 dependencies = [
   "numpy>=1.24",
   "pywin32>=308; sys_platform == 'win32'",
@@ -63,6 +68,10 @@ default = true
 [tool.setuptools]
 packages = ["pyaudiohost", "pyaudiohost.backends"]
 include-package-data = true
+
+[tool.setuptools.package-data]
+# Present only when a Linux wheel is built with the native Wayland component.
+"pyaudiohost.backends" = ["libpyaudiohost-wayland.so"]
 
 [tool.ruff]
 line-length = 100

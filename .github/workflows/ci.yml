@@ -45,3 +45,49 @@ jobs:
       - name: Verify pointer and keyboard delivery to the Wayland plug-in
         timeout-minutes: 2
         run: xvfb-run -a sh native/wayland/tests/input.sh build/wayland/wayland-editor-test
+
+  linux-wheel:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build wheel in manylinux_2_28
+        run: >-
+          docker run --rm -v "$PWD:/src" -w /src quay.io/pypa/manylinux_2_28_${{ matrix.arch }}
+          sh .github/scripts/build-linux-wheel.sh dist
+      - name: Load the component with libwayland 1.20 on Ubuntu 22.04
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /tmp ubuntu:22.04 sh -ec '
+            apt-get update -qq
+            apt-get install -y -qq python3-pip libwayland-client0 libwayland-server0 > /dev/null
+            pip3 install -q /src/dist/*.whl
+            python3 /src/.github/scripts/wayland_wheel_smoke.py load'
+      - name: Open an editor window on Weston
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y weston
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q dist/*.whl
+          unset DISPLAY
+          export XDG_RUNTIME_DIR="$(mktemp -d)" WAYLAND_DISPLAY=pyaudiohost-test
+          weston --backend=headless --renderer=pixman --socket="$WAYLAND_DISPLAY" --idle-time=0 --log="$RUNNER_TEMP/weston.log" &
+          compositor=$!
+          trap 'kill "$compositor" 2>/dev/null || true' EXIT
+          for i in $(seq 100); do
+            test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" && break
+            sleep 0.1
+          done
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/venv/bin/python" "$GITHUB_WORKSPACE/.github/scripts/wayland_wheel_smoke.py" editor
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-wheel-${{ matrix.arch }}
+          path: dist/*.whl
+          if-no-files-found: error
